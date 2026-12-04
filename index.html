@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mobile User-Agent Rotator</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 900px;
+      margin: 30px auto;
+      padding: 0 16px;
+      background: #f5f5f5;
+      color: #222;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    input {
+      flex: 1;
+      min-width: 240px;
+      padding: 10px;
+      font-size: 15px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    button {
+      padding: 10px 18px;
+      font-size: 15px;
+      border: none;
+      border-radius: 6px;
+      background: #0070f3;
+      color: #fff;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #0059c1;
+    }
+    #status {
+      margin-bottom: 12px;
+      font-size: 14px;
+      color: #444;
+    }
+    #preview {
+      width: 100%;
+      height: 550px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      background: #fff;
+    }
+  </style>
+</head>
+<body>
+  <h1>Mobile User-Agent Rotator</h1>
+
+  <div class="controls">
+    <input
+      id="urlInput"
+      type="url"
+      placeholder="https://example.com"
+      required
+    />
+    <button id="startBtn">Start</button>
+    <button id="stopBtn" disabled>Stop</button>
+  </div>
+
+  <div id="status">Status: Idle</div>
+  <iframe id="preview" sandbox="allow-same-origin allow-scripts"></iframe>
+
+  <script>
+    const urlInput = document.getElementById("urlInput");
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const statusEl = document.getElementById("status");
+    const previewEl = document.getElementById("preview");
+
+    let timerId = null;
+
+    function getRandomDelayMs() {
+      // 30 से 40 सेकंड के बीच रैंडम समय
+      const seconds = Math.floor(Math.random() * (40 - 30 + 1)) + 30;
+      return seconds * 1000;
+    }
+
+    async function fetchTarget() {
+      const targetUrl = urlInput.value.trim();
+      if (!targetUrl) {
+        statusEl.textContent = "Status: कृपया एक वैध URL डालें।";
+        return;
+      }
+
+      statusEl.textContent = `Status: Fetching ${targetUrl}...`;
+
+      try {
+        const res = await fetch(`/api/proxy?url=${encodeURIComponent(targetUrl)}`);
+        const html = await res.text();
+        const usedUA = res.headers.get("X-Used-User-Agent") || "Unknown";
+
+        previewEl.srcdoc = html;
+        const delaySec = Math.round(getRandomDelayMs() / 1000);
+        statusEl.textContent = `Status: Loaded | UA: ${usedUA} | Next refresh in ~${delaySec}s`;
+
+        timerId = setTimeout(fetchTarget, delaySec * 1000);
+      } catch (err) {
+        statusEl.textContent = `Status: Error - ${err.message}`;
+        timerId = setTimeout(fetchTarget, 30000);
+      }
+    }
+
+    startBtn.addEventListener("click", () => {
+      if (!urlInput.value.trim()) {
+        statusEl.textContent = "Status: पहले टारगेट URL डालें।";
+        return;
+      }
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      urlInput.disabled = true;
+      fetchTarget();
+    });
+
+    stopBtn.addEventListener("click", () => {
+      clearTimeout(timerId);
+      timerId = null;
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+      urlInput.disabled = false;
+      statusEl.textContent = "Status: Stopped";
+    });
+  </script>
+</body>
+</html>
